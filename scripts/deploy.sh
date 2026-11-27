@@ -51,9 +51,10 @@ cmd_build() {
   echo "Built $(find public -type f | wc -l | tr -d ' ') files from $(git rev-parse --short HEAD) into public/."
   if [[ $serve == 1 ]]; then
     echo "Previewing the production build at http://localhost:1313/ (Ctrl+C to stop; then run: scripts/deploy.sh commit)"
-    # Served from memory with a localhost baseURL. public/ itself keeps the real
-    # baseURL, so it is the exact artifact that `commit` copies.
-    exec "$bin" server --environment production --minify --gc "${extra[@]}"
+    # Must render to memory: `hugo server` otherwise writes to disk and would
+    # overwrite public/ with localhost URLs. With --renderToMemory, public/ keeps
+    # the real baseURL and is the exact artifact that `commit` copies.
+    exec "$bin" server --renderToMemory --environment production --minify --gc "${extra[@]}"
   fi
 }
 
