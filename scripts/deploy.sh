@@ -2,12 +2,14 @@
 # Build and publish the site (GitHub Pages: Settings > Pages > Deploy from a branch = gh-pages).
 #
 #   scripts/deploy.sh build [--no-serve] [hugo server flags]
-#       Build the production site into public/ with the pinned Hugo, then preview
-#       it locally (production mode: minified, no drafts) at http://localhost:1313/.
-#       Ctrl+C stops the preview. --no-serve skips the preview.
+#       Freshly check out gh-pages into .tools/gh-pages-checkout (refuses if that
+#       checkout still holds an unpushed commit), build the production site into
+#       public/ with the pinned Hugo, then preview it locally (production mode:
+#       minified, no drafts) at http://localhost:1313/. Ctrl+C stops the preview.
+#       --no-serve skips the preview.
 #   scripts/deploy.sh commit
-#       Copy public/ onto a local checkout of the gh-pages branch
-#       (.tools/gh-pages-checkout) and commit it there. Nothing is pushed.
+#       Copy public/ onto that gh-pages checkout and commit it there. Nothing is
+#       pushed.
 #   scripts/deploy.sh push [-y]
 #       Plain `git push origin gh-pages` of the commit made above (never forced).
 #
@@ -21,7 +23,7 @@ source scripts/lib-hugo.sh
 target="${DEPLOY_BRANCH:-gh-pages}"
 stamp=.tools/last-build
 dir=.tools/gh-pages-checkout
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
+usage() { awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
 
 check_source() {
   local b; b="$(git branch --show-current)"
@@ -33,6 +35,30 @@ check_source() {
   fi
 }
 
+# Fresh checkout of the target branch at $dir. Refuses to throw away a commit
+# that was made by `commit` but not yet pushed.
+sync_checkout() {
+  local remote="${DEPLOY_REMOTE:-$(git remote get-url origin)}"
+  if [[ -d "$dir/.git" ]] && git -C "$dir" rev-parse -q --verify HEAD >/dev/null; then
+    local range="origin/$target..HEAD"
+    git -C "$dir" rev-parse -q --verify "origin/$target" >/dev/null || range="HEAD"
+    if [[ -n "$(git -C "$dir" rev-list "$range")" ]]; then
+      echo "The local '$target' checkout has an unpushed commit. Run: scripts/deploy.sh push" >&2
+      echo "(or delete $dir to discard it)." >&2
+      exit 1
+    fi
+  fi
+  rm -rf "$dir"
+  mkdir -p .tools
+  if git ls-remote --exit-code --heads "$remote" "$target" >/dev/null 2>&1; then
+    echo "Checking out '$target' from the remote..."
+    git clone -q --branch "$target" --single-branch "$remote" "$dir"
+  else
+    echo "Branch '$target' does not exist on the remote yet; it will be created on push."
+    git init -q -b "$target" "$dir"; git -C "$dir" remote add origin "$remote"
+  fi
+}
+
 cmd_build() {
   local serve=1 extra=()
   for a in "$@"; do [[ "$a" == --no-serve ]] && serve=0 || extra+=("$a"); done
@@ -40,6 +66,7 @@ cmd_build() {
   if git submodule status | grep -qE '^[-+U]'; then
     echo "Submodules are not initialised or out of sync (git submodule update --init)." >&2; exit 1
   fi
+  sync_checkout
   ensure_hugo
   echo "Building with $("$bin" version | cut -d' ' -f1-2)..."
   rm -rf public
@@ -65,24 +92,9 @@ cmd_commit() {
     echo "public/ was built from a different commit than HEAD. Run: scripts/deploy.sh build" >&2; exit 1
   fi
 
-  local remote="${DEPLOY_REMOTE:-$(git remote get-url origin)}"
-  local on_remote=0
-  git ls-remote --exit-code --heads "$remote" "$target" >/dev/null 2>&1 && on_remote=1
-
-  if [[ ! -d "$dir/.git" ]]; then
-    rm -rf "$dir"
-    if [[ $on_remote == 1 ]]; then
-      git clone -q --branch "$target" --single-branch "$remote" "$dir"
-    else
-      echo "Branch '$target' does not exist on the remote yet; it will be created on push."
-      git init -q -b "$target" "$dir"; git -C "$dir" remote add origin "$remote"
-    fi
-  elif [[ $on_remote == 1 ]]; then
-    git -C "$dir" fetch -q origin "$target"
-    if [[ -n "$(git -C "$dir" rev-list "origin/$target..HEAD" 2>/dev/null)" ]]; then
-      echo "The local '$target' checkout has an unpushed commit. Run: scripts/deploy.sh push" >&2; exit 1
-    fi
-    git -C "$dir" reset -q --hard "origin/$target"
+  [[ -d "$dir/.git" ]] || { echo "No '$target' checkout. Run: scripts/deploy.sh build" >&2; exit 1; }
+  if [[ -n "$(git -C "$dir" status --porcelain)" ]]; then
+    echo "The '$target' checkout has uncommitted changes. Run: scripts/deploy.sh build" >&2; exit 1
   fi
 
   find "$dir" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
