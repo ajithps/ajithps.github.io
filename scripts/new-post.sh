@@ -7,13 +7,19 @@ slug="${1:?usage: new-post.sh <slug>}"
 dir="content/tech/$slug"
 [[ -e "$dir" ]] && { echo "$dir already exists" >&2; exit 1; }
 
+# Try each generator and keep the first output that really is a UUID (a broken
+# shim, such as the Windows Store python3 stub, must not win).
 new_uuid() {
-  if command -v uuidgen >/dev/null 2>&1; then uuidgen
-  elif [[ -r /proc/sys/kernel/random/uuid ]]; then cat /proc/sys/kernel/random/uuid
-  elif command -v python3 >/dev/null 2>&1; then python3 -c 'import uuid; print(uuid.uuid4())'
-  elif command -v powershell.exe >/dev/null 2>&1; then powershell.exe -NoProfile -Command '[guid]::NewGuid().ToString()' | tr -d '\r'
-  else echo "no UUID generator found" >&2; return 1
-  fi
+  local re='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' out gen
+  gen_uuidgen() { uuidgen; }
+  gen_proc()    { cat /proc/sys/kernel/random/uuid; }
+  gen_pwsh()    { powershell.exe -NoProfile -Command '[guid]::NewGuid().ToString()'; }
+  gen_python()  { python3 -c 'import uuid; print(uuid.uuid4())'; }
+  for gen in gen_uuidgen gen_proc gen_pwsh gen_python; do
+    out="$("$gen" 2>/dev/null | tr -d '\r' | head -n1)" || true
+    if [[ "$out" =~ $re ]]; then echo "$out"; return 0; fi
+  done
+  echo "no UUID generator found" >&2; return 1
 }
 id="$(new_uuid | tr '[:upper:]' '[:lower:]')"
 [[ -n "$id" ]] || exit 1

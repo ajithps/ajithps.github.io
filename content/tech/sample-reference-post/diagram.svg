@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 140" width="600" height="140" role="img" aria-label="Data, model, loss pipeline">
+  <rect width="600" height="140" fill="#ffffff"/>
+  <g font-family="sans-serif" font-size="16" text-anchor="middle" fill="#1f2937">
+    <rect x="20" y="40" width="150" height="60" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+    <text x="95" y="76">Data</text>
+    <rect x="225" y="40" width="150" height="60" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+    <text x="300" y="76">Model</text>
+    <rect x="430" y="40" width="150" height="60" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+    <text x="505" y="76">Loss</text>
+  </g>
+  <g stroke="#374151" stroke-width="2" fill="none">
+    <path d="M170 70 H225"/><path d="M219 64 L225 70 L219 76"/>
+    <path d="M375 70 H430"/><path d="M424 64 L430 70 L424 76"/>
+  </g>
+</svg>
