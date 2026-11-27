@@ -159,12 +159,16 @@ class SelfAttention(nn.Module):
 ### Shell
 
 ```bash
-# Create a post, preview it, then publish
-scripts/new-post.sh my-new-post
-scripts/serve.sh
-scripts/deploy.sh build --no-serve
-scripts/deploy.sh commit
-scripts/deploy.sh push
+# Set up a Python environment and install PyTorch
+python3 -m venv .venv
+source .venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+# Run a training script and keep the log
+python train.py --epochs 10 --lr 1e-3 | tee train.log
+
+# Count the lines that report a loss
+grep -c "loss" train.log
 ```
 
 ### Config and data
