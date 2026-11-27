@@ -15,12 +15,12 @@ params:
   homeInfoParams:
     Title: Hi, I'm Ajith
     Content: "Contact: [ajith@pandel.in](mailto:ajith@pandel.in)"
-  # Fill both IDs from https://giscus.app. Comments stay hidden until you do.
+  # IDs from https://giscus.app. Comments are hidden while either ID is empty.
   giscus:
     repo: ajithps/ajithps.github.io
-    repoId: ""
+    repoId: "MDEwOlJlcG9zaXRvcnk5MTQ3NDE2OA=="
     category: Announcements
-    categoryId: ""
+    categoryId: "DIC_kwDOBXPI-M4DMHJv"
 
 menus:
   main:
