@@ -1,0 +1,45 @@
+baseURL: https://www.pandel.in/
+locale: en-us
+title: Ajith
+theme: PaperMod
+enableRobotsTXT: true
+
+pagination:
+  pagerSize: 10
+
+params:
+  mainSections: [tech]
+  ShowReadingTime: true
+  ShowCodeCopyButtons: true
+  ShowToc: true
+  homeInfoParams:
+    Title: Hi, I'm Ajith
+    Content: "Contact: [ajith@pandel.in](mailto:ajith@pandel.in)"
+  # Fill both IDs from https://giscus.app. Comments stay hidden until you do.
+  giscus:
+    repo: ajithps/ajithps.github.io
+    repoId: ""
+    category: Announcements
+    categoryId: ""
+
+menus:
+  main:
+    - name: Tech
+      pageRef: /tech
+      weight: 10
+    - name: About
+      pageRef: /about
+      weight: 20
+
+markup:
+  highlight:
+    # PaperMod styles code blocks through CSS classes (incl. dark mode),
+    # so Chroma must emit classes rather than inline styles.
+    noClasses: false
+  goldmark:
+    extensions:
+      passthrough:
+        enable: true
+        delimiters:
+          block: [['\[', '\]'], ['$$', '$$']]
+          inline: [['\(', '\)']]
