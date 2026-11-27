@@ -1,7 +1,7 @@
 ---
 title: "Sample Reference Post"
 date: 2026-11-27T21:25:35+05:30
-draft: true
+draft: false
 description: "A kitchen-sink post showing every formatting feature this blog supports: headings, lists, tables, images, math and code."
 tags: ["reference", "markdown"]
 postid: "4e043b31-07ce-4134-8837-8f4c8b3668ba"
