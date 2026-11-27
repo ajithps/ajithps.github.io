@@ -5,20 +5,23 @@
 #       Build the production site into public/ with the pinned Hugo, then preview
 #       it locally (production mode: minified, no drafts) at http://localhost:1313/.
 #       Ctrl+C stops the preview. --no-serve skips the preview.
+#   scripts/deploy.sh commit
+#       Copy public/ onto a local checkout of the gh-pages branch
+#       (.tools/gh-pages-checkout) and commit it there. Nothing is pushed.
 #   scripts/deploy.sh push [-y]
-#       Copy public/ onto the gh-pages branch, commit, and push normally
-#       (never forced; a rejected push means someone else changed gh-pages).
+#       Plain `git push origin gh-pages` of the commit made above (never forced).
 #
 # Env: DEPLOY_REMOTE=<url>   push target (default: origin)
 #      DEPLOY_BRANCH=<name>  target branch (default: gh-pages)
-#      DEPLOY_ANY_BRANCH=1   allow building/pushing from a branch other than master
+#      DEPLOY_ANY_BRANCH=1   allow build/commit from a branch other than master
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib-hugo.sh
 
 target="${DEPLOY_BRANCH:-gh-pages}"
 stamp=.tools/last-build
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
+dir=.tools/gh-pages-checkout
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
 
 check_source() {
   local b; b="$(git branch --show-current)"
@@ -47,16 +50,14 @@ cmd_build() {
   mkdir -p .tools; git rev-parse HEAD > "$stamp"
   echo "Built $(find public -type f | wc -l | tr -d ' ') files from $(git rev-parse --short HEAD) into public/."
   if [[ $serve == 1 ]]; then
-    echo "Previewing the production build at http://localhost:1313/ (Ctrl+C to stop; then run: scripts/deploy.sh push)"
+    echo "Previewing the production build at http://localhost:1313/ (Ctrl+C to stop; then run: scripts/deploy.sh commit)"
     # Served from memory with a localhost baseURL. public/ itself keeps the real
-    # baseURL, so it is the exact artifact that `push` publishes.
+    # baseURL, so it is the exact artifact that `commit` copies.
     exec "$bin" server --environment production --minify --gc "${extra[@]}"
   fi
 }
 
-cmd_push() {
-  local yes=0
-  for a in "$@"; do [[ "$a" == -y ]] && yes=1 || usage; done
+cmd_commit() {
   check_source
   [[ -f "$stamp" && -e public/index.html ]] || { echo "No build found. Run: scripts/deploy.sh build" >&2; exit 1; }
   if [[ "$(cat "$stamp")" != "$(git rev-parse HEAD)" ]]; then
@@ -64,34 +65,55 @@ cmd_push() {
   fi
 
   local remote="${DEPLOY_REMOTE:-$(git remote get-url origin)}"
-  local dir=.tools/gh-pages-checkout
-  rm -rf "$dir"
-  if git ls-remote --exit-code --heads "$remote" "$target" >/dev/null 2>&1; then
-    git clone -q --branch "$target" --single-branch "$remote" "$dir"
-  else
-    echo "Branch '$target' does not exist on the remote yet; it will be created."
-    git init -q -b "$target" "$dir"; git -C "$dir" remote add origin "$remote"
+  local on_remote=0
+  git ls-remote --exit-code --heads "$remote" "$target" >/dev/null 2>&1 && on_remote=1
+
+  if [[ ! -d "$dir/.git" ]]; then
+    rm -rf "$dir"
+    if [[ $on_remote == 1 ]]; then
+      git clone -q --branch "$target" --single-branch "$remote" "$dir"
+    else
+      echo "Branch '$target' does not exist on the remote yet; it will be created on push."
+      git init -q -b "$target" "$dir"; git -C "$dir" remote add origin "$remote"
+    fi
+  elif [[ $on_remote == 1 ]]; then
+    git -C "$dir" fetch -q origin "$target"
+    if [[ -n "$(git -C "$dir" rev-list "origin/$target..HEAD" 2>/dev/null)" ]]; then
+      echo "The local '$target' checkout has an unpushed commit. Run: scripts/deploy.sh push" >&2; exit 1
+    fi
+    git -C "$dir" reset -q --hard "origin/$target"
   fi
 
   find "$dir" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
   cp -a public/. "$dir"/
   git -C "$dir" add -A
-  if git -C "$dir" diff --cached --quiet; then echo "Nothing to deploy: '$target' already matches the build."; rm -rf "$dir"; return 0; fi
+  if git -C "$dir" diff --cached --quiet; then echo "Nothing to commit: '$target' already matches the build."; return 0; fi
   git -C "$dir" diff --cached --stat | tail -n 5
-
-  if [[ $yes != 1 ]]; then
-    read -r -p "Commit and push these changes to '$target' on $remote? [y/N] " ans
-    [[ "$ans" == y || "$ans" == Y ]] || { echo "Aborted."; rm -rf "$dir"; exit 1; }
-  fi
   git -C "$dir" commit -q -m "Deploy $(git rev-parse --short HEAD) ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
+  echo "Committed to the local '$target' checkout. Review it, then run: scripts/deploy.sh push"
+}
+
+cmd_push() {
+  local yes=0
+  for a in "$@"; do [[ "$a" == -y ]] && yes=1 || usage; done
+  [[ -d "$dir/.git" ]] || { echo "Nothing to push. Run: scripts/deploy.sh commit" >&2; exit 1; }
+  local remote; remote="$(git -C "$dir" remote get-url origin)"
+  local range="origin/$target..HEAD"
+  git -C "$dir" rev-parse -q --verify "origin/$target" >/dev/null || range="HEAD"
+  if [[ -z "$(git -C "$dir" rev-list "$range")" ]]; then echo "Nothing to push: '$target' is up to date."; return 0; fi
+  git -C "$dir" log --oneline "$range"
+  if [[ $yes != 1 ]]; then
+    read -r -p "Push the above to '$target' on $remote? [y/N] " ans
+    [[ "$ans" == y || "$ans" == Y ]] || { echo "Aborted."; exit 1; }
+  fi
   git -C "$dir" push origin "$target"
-  rm -rf "$dir"
   echo "Pushed. Pages usually updates within a minute or two."
 }
 
 sub="${1:-}"; shift || true
 case "$sub" in
-  build) cmd_build "$@" ;;
-  push)  cmd_push "$@" ;;
-  *)     usage ;;
+  build)  cmd_build "$@" ;;
+  commit) cmd_commit "$@" ;;
+  push)   cmd_push "$@" ;;
+  *)      usage ;;
 esac
