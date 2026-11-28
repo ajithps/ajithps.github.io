@@ -17,9 +17,11 @@ the verification step. Run everything from Git Bash in the repo root.
 3. **Commit the build:** `scripts/deploy.sh commit`, then check
    `git -C .tools/gh-pages-checkout log --stat -1`. The diff should touch only the
    files you expect. If it touches many unrelated files, stop and investigate.
-4. **Push the build:** `scripts/deploy.sh push -y` (plain push, never forced).
-5. **Push the source:** `git push origin master`, only when the user asked for it.
-   AGENTS.md says pushing `master` is the owner's call, so ask if they did not say.
+4. **Push the source first, if asked:** `git push origin master`, only when the user
+   asked to update master on the remote. AGENTS.md says pushing `master` is the
+   owner's call, so ask if they did not say. When they did ask, push `master`
+   before `gh-pages`, so the source on the remote is never behind what is deployed.
+5. **Push the build:** `scripts/deploy.sh push -y` (plain push, never forced).
 6. **Verify** (below). Do not report "live" until it passes.
 
 ## Verify the deployment
