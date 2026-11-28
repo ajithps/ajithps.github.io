@@ -3,6 +3,7 @@
 {{- end }}
 {{- if and .IsPage (.Param "math") }}
 <link rel="stylesheet" href="{{ "vendor/katex/katex.min.css" | relURL }}">
+<style>.katex-display { overflow-x: auto; overflow-y: hidden; }</style>
 <script defer src="{{ "vendor/katex/katex.min.js" | relURL }}"></script>
 <script defer src="{{ "vendor/katex/contrib/auto-render.min.js" | relURL }}"
   onload="renderMathInElement(document.body, {delimiters: [
